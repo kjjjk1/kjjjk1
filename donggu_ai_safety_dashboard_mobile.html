@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <!-- [추가] 모바일 최적화 viewport: width=device-width로 가로 스크롤 방지, user-scalable=yes로 pinch zoom 허용 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="theme-color" content="#0D1B3E">
+  <title>동구 AI 안심 골목길 대시보드</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+/* ===================================================
+   CSS RESET & ROOT VARIABLES
+   =================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  /* [추가] 모바일에서 텍스트 크기 자동 조정 방지 */
+  -webkit-text-size-adjust: 100%;
+}
+
+:root {
+  --navy:    #0D1B3E;
+  --blue:    #1E5FAD;
+  --accent:  #00C8FF;
+  --teal:    #0EA5A0;
+  --danger:  #EF4444;
+  --warn:    #F59E0B;
+  --safe:    #22C55E;
+  --card:    #1a2133;
+  --surface: #111827;
+  --border:  rgba(255,255,255,0.10);
+  --text-primary:   #f0f4ff;
+  --text-secondary: rgba(200,215,255,0.70);
+  --text-tertiary:  rgba(200,215,255,0.45);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  /* [추가] 터치 최소 크기 44px 보장 */
+  --touch-min: 44px;
+}
+
+html, body {
+  height: 100%;
+  /* [추가] 가로 스크롤 절대 차단 */
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+  background: var(--surface);
+  color: var(--text-primary);
+  /* [추가] 모바일 탭 하이라이트 제거 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* [추가] 스크린 리더 전용 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ===================================================
+   APP SHELL — 기본 1열(모바일) 구조
+   =================================================== */
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh; /* [추가] 모바일 주소창 높이 대응 */
+  background: var(--surface);
+  /* [추가] 가로 넘침 완전 차단 */
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+/* ===================================================
+   TOPBAR
+   =================================================== */
+.topbar {
+  background: var(--navy);
+  color: #fff;
+  /* [수정] 모바일에서 padding 줄임 */
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  /* [추가] 상단 고정 */
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 0.5px solid var(--border);
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0; /* [추가] 텍스트 잘림 방지 */
+}
+
+.logo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  /* [수정] 모바일 배터리 고려: will-change 없이 단순 opacity animation */
+  animation: pulse 2s infinite;
+}
+
+/* [수정] 모바일 성능: transform 제거, opacity만 사용 */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.topbar-title {
+  /* [추가] 텍스트 잘림 방지 */
+  min-width: 0;
+}
+
+.topbar h1 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar .sub {
+  font-size: 10px;
+  opacity: 0.55;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.badge {
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 99px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge-live {
+  background: rgba(0,200,255,0.15);
+  color: var(--accent);
+  border: 0.5px solid rgba(0,200,255,0.3);
+}
+
+.badge-time {
+  background: rgba(255,255,255,0.10);
+  color: rgba(255,255,255,0.70);
+  /* [추가] 모바일에서 숫자 폰트 고정폭 */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ===================================================
+   MAIN — 모바일: 1열 세로 스택, PC: 2열 그리드
+   =================================================== */
+.main {
+  display: flex;
+  flex-direction: column; /* [수정] 모바일 기본 1열 세로 */
+  flex: 1;
+  overflow-x: hidden;
+}
+
+/* ===================================================
+   MAP AREA
+   =================================================== */
+.map-area {
+  position: relative;
+  background: #1a2744;
+  /* [수정] 모바일: 최소 높이 300px, 자동 높이 */
+  min-height: 300px;
+  height: 52vw; /* 화면 폭의 52% — 가로일 때 적절 */
+  max-height: 420px;
+  overflow: hidden;
+  flex-shrink: 0;
+  /* [추가] 핀치줌 지원: touch-action 없이 기본 허용 */
+}
+
+.map-canvas {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  /* [추가] 핀치줌 허용 */
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* [수정] SVG 지도: width 100%, height auto로 자동 축소 */
+#mapSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 지도 요소들 */
+.alley {
+  cursor: pointer;
+  transition: fill 0.18s;
+}
+
+/* [수정] hover 효과는 PC에서만 (모바일은 tap/bottom-sheet) */
+@media (hover: hover) {
+  .alley:hover { stroke-width: 3 !important; }
+  .risk-safe:hover  { fill: rgba(34,197,94,0.45); }
+  .risk-warn:hover  { fill: rgba(245,158,11,0.45); }
+  .risk-danger:hover{ fill: rgba(239,68,68,0.50); }
+  .cctv-dot:hover { r: 7; }
+}
+
+.risk-safe   { fill: rgba(34,197,94,0.25);  stroke: #22C55E; }
+.risk-warn   { fill: rgba(245,158,11,0.25); stroke: #F59E0B; }
+.risk-danger { fill: rgba(239,68,68,0.30);  stroke: #EF4444; }
+
+.cctv-dot { cursor: pointer; }
+
+/* [수정] map-time: 모바일에서 텍스트 잘림 방지 */
+.map-time {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(13,27,62,0.88);
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.72);
+  border: 0.5px solid var(--border);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* 범례 — 모바일에서 더 작게 */
+.map-legend {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(13,27,62,0.90);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  border: 0.5px solid var(--border);
+  pointer-events: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.78);
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.legend-item:last-child { margin-bottom: 0; }
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ===================================================
+   [수정] TOOLTIP → 데스크톱 hover 전용 (모바일은 Bottom Sheet 사용)
+   =================================================== */
+.tooltip {
+  position: absolute;
+  background: #0D1B3E;
+  border: 0.5px solid rgba(0,200,255,0.3);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #fff;
+  pointer-events: none;
+  display: none;
+  min-width: 160px;
+  z-index: 10;
+}
+.tooltip-name { font-weight: 600; margin-bottom: 6px; color: var(--accent); }
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.70);
+}
+.tooltip-val { color: #fff; font-weight: 500; }
+
+/* ===================================================
+   [신규] MOBILE BOTTOM SHEET — tap 기반 위험지역 정보
+   =================================================== */
+.bottom-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.bottom-sheet-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bottom-sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 201;
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
+  border-top: 0.5px solid var(--border);
+  padding: 0 0 env(safe-area-inset-bottom, 16px);
+  /* [추가] 슬라이드 업 애니메이션 */
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  /* [추가] 터치로 스와이프 닫기 지원 */
+  touch-action: pan-y;
+}
+.bottom-sheet.open {
+  transform: translateY(0);
+}
+
+.bs-handle {
+  width: 36px;
+  height: 4px;
+  background: rgba(255,255,255,0.20);
+  border-radius: 99px;
+  margin: 10px auto 14px;
+}
+
+.bs-content {
+  padding: 0 18px 20px;
+}
+
+.bs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.bs-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bs-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.10);
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* [추가] 최소 44px 터치 영역 확보 */
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  margin: -7px -7px -7px 0;
+}
+
+.bs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bs-cell {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.bs-cell-label {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-bottom: 4px;
+}
+
+.bs-cell-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.bs-risk-bar {
+  margin-top: 14px;
+  height: 6px;
+  background: rgba(255,255,255,0.10);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.bs-risk-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.5s ease;
+}
+
+.bs-risk-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 5px;
+}
+
+/* ===================================================
+   SIDE PANEL (알림/현황/순찰)
+   =================================================== */
+.side {
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  /* [수정] 모바일에서 border-top (PC에서는 border-left) */
+  border-top: 0.5px solid var(--border);
+  /* [수정] 모바일에서 고정 높이 없이 자연스럽게 */
+  min-height: 0;
+}
+
+/* [수정] 탭 버튼: 44px 최소 높이, 터치 영역 충분히 확보 */
+.side-tabs {
+  display: flex;
+  border-bottom: 0.5px solid var(--border);
+  flex-shrink: 0;
+  background: var(--card);
+  position: sticky;
+  /* [추가] topbar 높이만큼 아래에 sticky */
+  top: 54px;
+  z-index: 50;
+}
+
+.tab {
+  flex: 1;
+  /* [수정] 최소 44px 높이 보장 */
+  min-height: var(--touch-min);
+  padding: 12px 0;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+  /* [추가] 탭 전환 즉각 반응 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.tab-pane {
+  display: none;
+  flex-direction: column;
+}
+.tab-pane.active {
+  display: flex;
+}
+
+/* ===================================================
+   ALERT LIST — [수정] 카드 형태로 변경, 폰트 14px+
+   =================================================== */
+.alert-list {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* [수정] 카드형 알림 아이템 */
+.alert-item {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  /* [추가] 터치 영역 확보 */
+  min-height: var(--touch-min);
+  cursor: pointer;
+  transition: background 0.15s;
+  border-left: 3px solid transparent;
+}
+.alert-item.level-danger { border-left-color: var(--danger); }
+.alert-item.level-warn   { border-left-color: var(--warn); }
+.alert-item.level-safe   { border-left-color: var(--safe); }
+
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.alert-icon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* [수정] 알림 제목 14px 최소 */
+.alert-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+/* [수정] 메타 폰트 12px (최소 기준 준수) */
+.alert-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding-left: 14px;
+}
+
+.alert-time {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 4px;
+  padding-left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ===================================================
+   STATS TAB
+   =================================================== */
+.score-big {
+  text-align: center;
+  padding: 20px 14px 14px;
+}
+
+.score-ring-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 88px;
+  height: 88px;
+}
+
+.score-ring-wrap svg {
+  position: absolute;
+  top: 0; left: 0;
+}
+
+.score-number {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-primary);
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}
+
+/* [수정] Stat Grid: 2열 유지, 작은 화면 자동 줄바꿈 */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 0 12px 14px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 12px 10px;
+  text-align: center;
+}
+
+/* [수정] 숫자 잘림 방지: word-break */
+.stat-val {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.stat-lbl {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  word-break: keep-all;
+}
+
+.mini-chart-wrap {
+  padding: 4px 12px 16px;
+}
+
+.mini-chart-title {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+#miniChart {
+  width: 100%;
+  height: 90px;
+  display: block;
+}
+
+/* ===================================================
+   PATROL LIST
+   =================================================== */
+.patrol-list {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* [수정] 카드형 순찰대원, 터치 영역 확보 */
+.patrol-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  min-height: var(--touch-min);
+}
+
+.patrol-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(30,95,173,0.20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  flex-shrink: 0;
+  border: 1px solid rgba(0,200,255,0.25);
+}
+
+.patrol-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.patrol-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.patrol-loc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  /* [추가] 텍스트 잘림 방지 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patrol-status {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.s-active { background: rgba(34,197,94,0.12);  color: #22C55E; }
+.s-alert  { background: rgba(239,68,68,0.12);  color: #EF4444; }
+
+/* ===================================================
+   [수정] BOTTOM BAR — 모바일: 2~3줄 카드형 구조
+   =================================================== */
+.bottom-bar {
+  background: var(--navy);
+  /* [수정] 기존 한 줄 → 모바일에서 2열 그리드 */
+  padding: 10px 12px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 0.5px solid var(--border);
+  flex-shrink: 0;
+}
+
+.bottom-bar-grid {
+  display: grid;
+  /* [수정] 모바일 기본 2열 */
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.bstat-card {
+  background: rgba(255,255,255,0.05);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* 업데이트 타임은 전체 폭 */
+.bstat-card.full-width {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.bstat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bstat-text {
+  font-size: 11px;
+  color: rgba(255,255,255,0.65);
+  line-height: 1.3;
+  /* [추가] 텍스트 잘림 방지 */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bstat-val {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ===================================================
+   반응형 브레이크포인트
+   =================================================== */
+
+/* --- 480px 이하: 모바일 레이아웃 (기본 위에서 설정됨) --- */
+@media (max-width: 480px) {
+  .topbar h1  { font-size: 12px; }
+  .topbar .sub { display: none; } /* [수정] 매우 작은 화면에서 부제 숨김 */
+  .map-area { height: 56vw; min-height: 260px; }
+  .stat-val { font-size: 18px; }
+  /* [추가] 320px 화면에서 stat grid 1열로 */
+  @media (max-width: 340px) {
+    .stat-grid { grid-template-columns: 1fr; }
+    .bottom-bar-grid { grid-template-columns: 1fr; }
+    .bstat-card.full-width { grid-column: 1; }
+  }
+}
+
+/* --- 480px ~ 768px: 태블릿 레이아웃 --- */
+@media (min-width: 481px) and (max-width: 1023px) {
+  .map-area {
+    height: 45vw;
+    max-height: 500px;
+  }
+  .alert-list { padding: 12px 16px; }
+  .patrol-list, .stat-grid { padding-left: 16px; padding-right: 16px; }
+  .bottom-bar-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .bstat-card.full-width {
+    grid-column: auto;
+  }
+}
+
+/* --- 1024px 이상: PC 레이아웃 (기존 2열 구조 복원) --- */
+@media (min-width: 1024px) {
+  .app {
+    min-height: 700px;
+    max-height: 700px;
+    border-radius: 14px;
+    border: 0.5px solid var(--border);
+    overflow: hidden;
+  }
+
+  /* [복원] PC에서 main 2열 그리드 */
+  .main {
+    flex-direction: row;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* [복원] 지도 영역 */
+  .map-area {
+    flex: 1;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  #mapSvg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* [복원] 사이드 패널 260px 고정 */
+  .side {
+    width: 260px;
+    flex-shrink: 0;
+    border-top: none;
+    border-left: 0.5px solid var(--border);
+    overflow-y: auto;
+  }
+
+  /* [복원] PC 탭 위치 */
+  .side-tabs {
+    top: 0;
+  }
+
+  .tab { min-height: 40px; padding: 10px 0; font-size: 12px; }
+
+  /* [복원] PC 알림 리스트: 구분선 방식 */
+  .alert-list {
+    padding: 0;
+    gap: 0;
+  }
+  .alert-item {
+    background: transparent;
+    border-radius: 0;
+    border-left: none;
+    border-bottom: 0.5px solid var(--border);
+    padding: 10px 14px;
+    min-height: auto;
+  }
+  .alert-item.level-danger,
+  .alert-item.level-warn,
+  .alert-item.level-safe { border-left: none; }
+  .alert-item:hover { background: var(--surface); }
+
+  .alert-title { font-size: 12px; }
+  .alert-meta  { font-size: 11px; }
+  .alert-time  { font-size: 10px; }
+
+  /* [복원] PC 순찰 리스트: 구분선 */
+  .patrol-list { gap: 0; padding: 10px 14px; }
+  .patrol-item {
+    background: transparent;
+    border-radius: 0;
+    border-bottom: 0.5px solid var(--border);
+    padding: 8px 0;
+    min-height: auto;
+  }
+  .patrol-item:last-child { border-bottom: none; }
+
+  /* [복원] PC stat grid */
+  .stat-grid { padding: 0 14px 14px; gap: 8px; }
+  .stat-val  { font-size: 18px; }
+
+  .score-big { padding: 16px 14px 10px; }
+
+  /* [복원] PC 하단 바: 기존 한 줄 */
+  .bottom-bar { padding: 8px 16px; }
+  .bottom-bar-grid {
+    grid-template-columns: auto auto auto auto;
+    gap: 0 20px;
+    align-items: center;
+  }
+  .bstat-card {
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+  }
+  .bstat-card.full-width {
+    grid-column: auto;
+    margin-left: auto;
+    justify-content: flex-start;
+  }
+  .bstat-text { white-space: nowrap; }
+
+  /* [복원] PC hover 툴팁 활성 */
+  .tooltip { display: none; } /* JS가 제어 */
+
+  /* [비활성] PC에서 bottom-sheet는 숨김 */
+  .bottom-sheet,
+  .bottom-sheet-overlay { display: none !important; }
+
+  /* [복원] tab sticky 해제 */
+  .side-tabs { position: static; }
+  .topbar { position: static; }
+}
+
+/* ===================================================
+   [추가] 모션 감소 설정 접근성
+   =================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .logo-dot { animation: none; }
+  .bottom-sheet { transition: none; }
+  .bottom-sheet-overlay { transition: none; }
+  * { animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<h2 class="sr-only">동구 AI 안심 골목길 — 실시간 범죄 노출 위험도 지도 대시보드</h2>
+
+<!-- [신규] Bottom Sheet Overlay (모바일 tap 기반) -->
+<div class="bottom-sheet-overlay" id="bsOverlay" role="dialog" aria-modal="true" aria-label="위험지역 상세 정보" onclick="closeBottomSheet()"></div>
+<div class="bottom-sheet" id="bottomSheet">
+  <div class="bs-handle"></div>
+  <div class="bs-content">
+    <div class="bs-header">
+      <div class="bs-name" id="bs-name">-</div>
+      <button class="bs-close" onclick="closeBottomSheet()" aria-label="닫기">✕</button>
+    </div>
+    <div class="bs-grid">
+      <div class="bs-cell">
+        <div class="bs-cell-label">위험도 점수</div>
+        <div class="bs-cell-value" id="bs-score">-</div>
+      </div>
+      <div class="bs-cell">
+        <div class="bs-cell-label">감지 인원</div>
+        <div class="bs-cell-value" id="bs-people">-</div>
+      </div>
+      <div class="bs-cell">
+        <div class="bs-cell-label">조도 (lux)</div>
+        <div class="bs-cell-value" id="bs-lux">-</div>
+      </div>
+      <div class="bs-cell">
+        <div class="bs-cell-label">갱신 시각</div>
+        <div class="bs-cell-value" id="bs-time">-</div>
+      </div>
+    </div>
+    <!-- 위험도 바 -->
+    <div class="bs-risk-bar">
+      <div class="bs-risk-fill" id="bs-riskFill" style="width:0%;background:#EF4444"></div>
+    </div>
+    <div class="bs-risk-label">
+      <span>안전</span>
+      <span id="bs-riskText">위험도: -</span>
+      <span>위험</span>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo-dot" aria-hidden="true"></div>
+      <div class="topbar-title">
+        <h1>동구 AI 안심 골목길</h1>
+        <div class="sub">CNCITY 인프라 연계형 실시간 지능형 영상분석망</div>
+      </div>
+    </div>
+    <div class="status-row">
+      <span class="badge badge-live" aria-label="실시간 연결 중">
+        <i class="ti ti-circle-filled" style="font-size:8px;margin-right:2px" aria-hidden="true"></i>LIVE
+      </span>
+      <span class="badge badge-time" id="clockBadge" aria-live="polite" aria-label="현재 시각">21:34:07</span>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- MAP AREA -->
+    <div class="map-area">
+      <div class="map-canvas">
+        <div class="map-time" aria-label="지도 지역 정보">우송대·솔브릿지 일대 | 자양·가양동</div>
+
+        <!-- [수정] SVG: width/height 100%, viewBox 유지, pinch zoom은 브라우저에 위임 -->
+        <svg id="mapSvg" viewBox="0 0 520 400" xmlns="http://www.w3.org/2000/svg"
+             aria-label="대전 동구 대학가 실시간 위험도 지도" role="img">
+
+          <!-- 배경 및 도로 -->
+          <rect width="520" height="400" fill="#1a2744"/>
+          <line x1="0" y1="200" x2="520" y2="200" stroke="rgba(255,255,255,.12)" stroke-width="12"/>
+          <line x1="260" y1="0" x2="260" y2="400" stroke="rgba(255,255,255,.12)" stroke-width="10"/>
+          <line x1="0" y1="100" x2="520" y2="100" stroke="rgba(255,255,255,.07)" stroke-width="6"/>
+          <line x1="0" y1="300" x2="520" y2="300" stroke="rgba(255,255,255,.07)" stroke-width="6"/>
+          <line x1="130" y1="0" x2="130" y2="400" stroke="rgba(255,255,255,.07)" stroke-width="5"/>
+          <line x1="390" y1="0" x2="390" y2="400" stroke="rgba(255,255,255,.07)" stroke-width="5"/>
+          <line x1="65" y1="0" x2="65" y2="400" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="195" y1="0" x2="195" y2="400" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="325" y1="0" x2="325" y2="400" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="455" y1="0" x2="455" y2="400" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="0" y1="50" x2="520" y2="50" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="0" y1="150" x2="520" y2="150" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="0" y1="250" x2="520" y2="250" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+          <line x1="0" y1="350" x2="520" y2="350" stroke="rgba(255,255,255,.04)" stroke-width="3"/>
+
+          <!-- 위험 구역 — [수정] aria-label 추가, click 이벤트는 JS에서 처리 -->
+          <rect class="alley risk-danger" id="zone1" x="70" y="110" width="55" height="80" rx="4" stroke-width="1.5"
+            data-name="솔브릿지 후문골목" data-score="87" data-people="1" data-lux="12" data-time="21:31"
+            aria-label="솔브릿지 후문골목 위험도 87"/>
+          <rect class="alley risk-danger" id="zone2" x="200" y="55" width="55" height="40" rx="4" stroke-width="1.5"
+            data-name="우송대 서캠 후문" data-score="82" data-people="2" data-lux="18" data-time="21:29"
+            aria-label="우송대 서캠 후문 위험도 82"/>
+          <rect class="alley risk-warn" id="zone3" x="330" y="110" width="55" height="60" rx="4" stroke-width="1.5"
+            data-name="가양동 미로골목" data-score="61" data-people="3" data-lux="34" data-time="21:32"
+            aria-label="가양동 미로골목 위험도 61"/>
+          <rect class="alley risk-warn" id="zone4" x="70" y="260" width="55" height="35" rx="4" stroke-width="1.5"
+            data-name="자양동 사각지대" data-score="54" data-people="4" data-lux="42" data-time="21:28"
+            aria-label="자양동 사각지대 위험도 54"/>
+          <rect class="alley risk-safe" id="zone5" x="200" y="210" width="55" height="60" rx="4" stroke-width="1.5"
+            data-name="중앙로 골목" data-score="28" data-people="8" data-lux="67" data-time="21:33"
+            aria-label="중앙로 골목 위험도 28"/>
+          <rect class="alley risk-safe" id="zone6" x="330" y="210" width="55" height="80" rx="4" stroke-width="1.5"
+            data-name="대전대 앞 골목" data-score="19" data-people="12" data-lux="78" data-time="21:34"
+            aria-label="대전대 앞 골목 위험도 19"/>
+          <rect class="alley risk-warn" id="zone7" x="460" y="55" width="55" height="90" rx="4" stroke-width="1.5"
+            data-name="보건대 인근골목" data-score="58" data-people="2" data-lux="29" data-time="21:30"
+            aria-label="보건대 인근골목 위험도 58"/>
+          <rect class="alley risk-safe" id="zone8" x="460" y="310" width="50" height="60" rx="4" stroke-width="1.5"
+            data-name="폴리텍대 주변" data-score="22" data-people="9" data-lux="71" data-time="21:33"
+            aria-label="폴리텍대 주변 위험도 22"/>
+
+          <!-- 랜드마크 라벨 -->
+          <rect x="180" y="20" width="80" height="22" rx="3" fill="rgba(255,255,255,.08)"/>
+          <text x="220" y="35" fill="rgba(255,255,255,.7)" font-size="9" text-anchor="middle" font-family="sans-serif">우송대 서캠퍼스</text>
+          <rect x="40" y="80" width="75" height="22" rx="3" fill="rgba(255,255,255,.08)"/>
+          <text x="77" y="95" fill="rgba(255,255,255,.7)" font-size="9" text-anchor="middle" font-family="sans-serif">솔브릿지 국제대</text>
+          <rect x="310" y="310" width="65" height="22" rx="3" fill="rgba(255,255,255,.08)"/>
+          <text x="342" y="325" fill="rgba(255,255,255,.7)" font-size="9" text-anchor="middle" font-family="sans-serif">대전대학교</text>
+          <rect x="440" y="20" width="65" height="22" rx="3" fill="rgba(255,255,255,.08)"/>
+          <text x="472" y="35" fill="rgba(255,255,255,.7)" font-size="9" text-anchor="middle" font-family="sans-serif">대전보건대</text>
+
+          <!-- CCTV 점 -->
+          <circle class="cctv-dot" cx="97" cy="150" r="5" fill="#00C8FF" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-03" data-score="87" data-fps="30" aria-label="CAM-03 CCTV"/>
+          <circle class="cctv-dot" cx="227" cy="75" r="5" fill="#00C8FF" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-07" data-score="82" data-fps="30" aria-label="CAM-07 CCTV"/>
+          <circle class="cctv-dot" cx="357" cy="140" r="5" fill="#F59E0B" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-11" data-score="61" data-fps="25" aria-label="CAM-11 CCTV"/>
+          <circle class="cctv-dot" cx="97" cy="278" r="5" fill="#F59E0B" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-02" data-score="54" data-fps="30" aria-label="CAM-02 CCTV"/>
+          <circle class="cctv-dot" cx="227" cy="240" r="5" fill="#22C55E" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-09" data-score="28" data-fps="30" aria-label="CAM-09 CCTV"/>
+          <circle class="cctv-dot" cx="357" cy="250" r="5" fill="#22C55E" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-14" data-score="19" data-fps="30" aria-label="CAM-14 CCTV"/>
+          <circle class="cctv-dot" cx="487" cy="100" r="5" fill="#F59E0B" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-16" data-score="58" data-fps="25" aria-label="CAM-16 CCTV"/>
+          <circle class="cctv-dot" cx="487" cy="340" r="5" fill="#22C55E" stroke="#fff" stroke-width="1.5"
+            data-cam="CAM-18" data-score="22" data-fps="30" aria-label="CAM-18 CCTV"/>
+
+          <!-- 순찰대원 (animated) -->
+          <g id="patrol1" aria-label="순찰대원 P1">
+            <circle cx="120" cy="200" r="8" fill="rgba(0,200,255,.2)" stroke="#00C8FF" stroke-width="1.5"/>
+            <text x="120" y="203" fill="#00C8FF" font-size="8" text-anchor="middle" font-family="sans-serif" font-weight="bold">P1</text>
+          </g>
+          <g id="patrol2" aria-label="순찰대원 P2">
+            <circle cx="280" cy="200" r="8" fill="rgba(0,200,255,.2)" stroke="#00C8FF" stroke-width="1.5"/>
+            <text x="280" y="203" fill="#00C8FF" font-size="8" text-anchor="middle" font-family="sans-serif" font-weight="bold">P2</text>
+          </g>
+
+          <!-- 위험 구역 경보 펄스 -->
+          <circle id="pulse1" cx="97" cy="150" r="12" fill="none" stroke="#EF4444" stroke-width="1.5" opacity="0">
+            <animate attributeName="r" values="8;22" dur="1.5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.8;0" dur="1.5s" repeatCount="indefinite"/>
+          </circle>
+          <circle id="pulse2" cx="227" cy="75" r="12" fill="none" stroke="#EF4444" stroke-width="1.5" opacity="0">
+            <animate attributeName="r" values="8;22" dur="1.5s" begin="0.5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.8;0" dur="1.5s" begin="0.5s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+
+        <!-- 범례 -->
+        <div class="map-legend" aria-label="지도 범례">
+          <div class="legend-item"><span class="legend-dot" style="background:#EF4444"></span>위험 (70+)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>주의 (40~69)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#22C55E"></span>안전 (~39)</div>
+          <div class="legend-item">
+            <span style="width:9px;height:9px;border-radius:50%;background:#00C8FF;display:inline-block;flex-shrink:0"></span>CCTV
+          </div>
+          <div class="legend-item">
+            <span style="width:9px;height:9px;border-radius:50%;border:1.5px solid #00C8FF;display:inline-block;flex-shrink:0"></span>순찰대원
+          </div>
+        </div>
+
+        <!-- PC 전용 hover 툴팁 -->
+        <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true">
+          <div class="tooltip-name" id="tt-name">-</div>
+          <div class="tooltip-row"><span>위험도 점수</span><span class="tooltip-val" id="tt-score">-</span></div>
+          <div class="tooltip-row"><span>감지 인원</span><span class="tooltip-val" id="tt-people">-</span></div>
+          <div class="tooltip-row"><span>조도 (lux)</span><span class="tooltip-val" id="tt-lux">-</span></div>
+          <div class="tooltip-row"><span>갱신 시각</span><span class="tooltip-val" id="tt-time">-</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDE PANEL -->
+    <div class="side">
+      <div class="side-tabs" role="tablist" aria-label="정보 탭">
+        <button class="tab active" role="tab" aria-selected="true"  aria-controls="tab-alerts"  onclick="switchTab('alerts')">알림</button>
+        <button class="tab"        role="tab" aria-selected="false" aria-controls="tab-stats"   onclick="switchTab('stats')">현황</button>
+        <button class="tab"        role="tab" aria-selected="false" aria-controls="tab-patrol"  onclick="switchTab('patrol')">순찰대</button>
+      </div>
+
+      <!-- 알림 탭 -->
+      <div class="tab-pane active" id="tab-alerts" role="tabpanel">
+        <div class="alert-list" id="alertList" aria-label="실시간 알림 목록"></div>
+      </div>
+
+      <!-- 현황 탭 -->
+      <div class="tab-pane" id="tab-stats" role="tabpanel">
+        <div class="score-big">
+          <div class="score-ring-wrap" aria-label="구역 평균 위험도">
+            <svg width="88" height="88" viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="6"/>
+              <circle id="scoreArc" cx="40" cy="40" r="32" fill="none" stroke="#F59E0B" stroke-width="6"
+                stroke-dasharray="201" stroke-dashoffset="115" stroke-linecap="round"
+                transform="rotate(-90 40 40)"/>
+            </svg>
+            <span class="score-number" id="avgScore" aria-live="polite">43</span>
+          </div>
+          <div class="score-label">구역 평균 위험도</div>
+        </div>
+        <div class="stat-grid" aria-label="구역 현황 통계">
+          <div class="stat-card"><div class="stat-val" style="color:#EF4444">2</div><div class="stat-lbl">위험 구역</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:#F59E0B">3</div><div class="stat-lbl">주의 구역</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:#22C55E">3</div><div class="stat-lbl">안전 구역</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:#00C8FF">8</div><div class="stat-lbl">CCTV 활성</div></div>
+          <div class="stat-card"><div class="stat-val">41</div><div class="stat-lbl">감지 총인원</div></div>
+          <div class="stat-card"><div class="stat-val">1분</div><div class="stat-lbl">갱신 주기</div></div>
+        </div>
+        <div class="mini-chart-wrap">
+          <div class="mini-chart-title">최근 10분 구역 평균 위험도</div>
+          <div style="position:relative;height:90px">
+            <canvas id="miniChart" role="img" aria-label="최근 10분간 구역 평균 위험도 추이 차트">위험도 추이: 38, 41, 45, 52, 49, 46, 43, 47, 44, 43</canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 순찰대 탭 -->
+      <div class="tab-pane" id="tab-patrol" role="tabpanel">
+        <div class="patrol-list" id="patrolList" aria-label="순찰대원 현황"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [수정] BOTTOM BAR: 2열 카드 그리드로 변경 -->
+  <div class="bottom-bar" aria-label="AI 시스템 상태">
+    <div class="bottom-bar-grid">
+      <div class="bstat-card">
+        <span class="bstat-dot" style="background:#00C8FF" aria-hidden="true"></span>
+        <span class="bstat-text"><span class="bstat-val">YOLO v8</span>&nbsp;객체탐지 활성</span>
+      </div>
+      <div class="bstat-card">
+        <span class="bstat-dot" style="background:#00C8FF" aria-hidden="true"></span>
+        <span class="bstat-text"><span class="bstat-val">OpenCV</span>&nbsp;조도분석 활성</span>
+      </div>
+      <div class="bstat-card">
+        <span class="bstat-dot" style="background:#22C55E" aria-hidden="true"></span>
+        <span class="bstat-text"><span class="bstat-val">Random Forest</span>&nbsp;모델 정상</span>
+      </div>
+      <div class="bstat-card full-width">
+        <span class="bstat-dot" style="background:#22C55E" aria-hidden="true"></span>
+        <span class="bstat-text"><span class="bstat-val" id="updateTs">21:34:07</span>&nbsp;마지막 갱신</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================================================
+   데이터
+   =================================================== */
+const alerts = [
+  {level:'danger',title:'솔브릿지 후문골목 위험',desc:'1인 보행자 감지 · 조도 12lux',time:'21:31',cam:'CAM-03'},
+  {level:'danger',title:'우송대 서캠 후문 위험',desc:'배회자 1명 감지 · 조도 18lux',time:'21:29',cam:'CAM-07'},
+  {level:'warn',title:'보건대 인근골목 주의',desc:'조도 29lux · 인적 드묾',time:'21:30',cam:'CAM-16'},
+  {level:'warn',title:'가양동 미로골목 주의',desc:'인원 감소 감지 · 조도 34lux',time:'21:32',cam:'CAM-11'},
+  {level:'warn',title:'자양동 사각지대 주의',desc:'기상 악화 (안개) 감지',time:'21:28',cam:'CAM-02'},
+  {level:'safe',title:'중앙로 골목 정상',desc:'인원 8명 · 조도 67lux',time:'21:33',cam:'CAM-09'},
+  {level:'safe',title:'대전대 앞 골목 정상',desc:'인원 12명 · 조도 78lux',time:'21:34',cam:'CAM-14'},
+];
+
+const patrols = [
+  {init:'P1',name:'김민준 대원',loc:'솔브릿지 후문→ 이동 중',status:'alert',univ:'우송대'},
+  {init:'P2',name:'이서연 대원',loc:'중앙로 일대 순찰 중',status:'active',univ:'대전대'},
+  {init:'P3',name:'박지호 대원',loc:'가양동 대기 중',status:'active',univ:'우송대'},
+  {init:'P4',name:'최수아 대원',loc:'보건대 인근 이동 중',status:'active',univ:'보건대'},
+];
+
+/* ===================================================
+   헬퍼
+   =================================================== */
+function colorFor(lv) {
+  return lv === 'danger' ? '#EF4444' : lv === 'warn' ? '#F59E0B' : '#22C55E';
+}
+
+function iconFor(lv) {
+  return lv === 'danger' ? 'ti-alert-triangle' : lv === 'warn' ? 'ti-alert-circle' : 'ti-circle-check';
+}
+
+/* ===================================================
+   알림 리스트 렌더 — [수정] 카드형
+   =================================================== */
+const al = document.getElementById('alertList');
+alerts.forEach(a => {
+  const d = document.createElement('div');
+  d.className = `alert-item level-${a.level}`;
+  d.setAttribute('role', 'listitem');
+  d.innerHTML = `
+    <div class="alert-head">
+      <span class="alert-icon" style="background:${colorFor(a.level)}" aria-hidden="true"></span>
+      <span class="alert-title">${a.title}</span>
+    </div>
+    <div class="alert-meta">
+      <i class="ti ${iconFor(a.level)}" style="font-size:11px;color:${colorFor(a.level)}" aria-hidden="true"></i>
+      ${a.desc} · ${a.cam}
+    </div>
+    <div class="alert-time">
+      <i class="ti ti-clock" style="font-size:10px" aria-hidden="true"></i> ${a.time}
+    </div>`;
+  al.appendChild(d);
+});
+
+/* ===================================================
+   순찰대 리스트 렌더 — [수정] 카드형
+   =================================================== */
+const pl = document.getElementById('patrolList');
+patrols.forEach(p => {
+  const d = document.createElement('div');
+  d.className = 'patrol-item';
+  d.innerHTML = `
+    <div class="patrol-avatar" aria-hidden="true">${p.init}</div>
+    <div class="patrol-info">
+      <div class="patrol-name">${p.name}</div>
+      <div class="patrol-loc">${p.loc}</div>
+    </div>
+    <span class="patrol-status ${p.status === 'alert' ? 's-alert' : 's-active'}"
+          aria-label="${p.status === 'alert' ? '출동중' : '순찰중'}">
+      ${p.status === 'alert' ? '출동중' : '순찰중'}
+    </span>`;
+  pl.appendChild(d);
+});
+
+/* ===================================================
+   탭 전환
+   =================================================== */
+function switchTab(name) {
+  const tabNames = ['alerts', 'stats', 'patrol'];
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const isActive = tabNames[i] === name;
+    t.classList.toggle('active', isActive);
+    t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+/* ===================================================
+   모바일 감지 헬퍼
+   [추가] 터치 기기인지 확인해서 tooltip vs bottom-sheet 분기
+   =================================================== */
+function isTouchDevice() {
+  return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+}
+
+/* ===================================================
+   [신규] Bottom Sheet 열기/닫기
+   =================================================== */
+function openBottomSheet(data) {
+  const sc = parseInt(data.score);
+  const color = sc >= 70 ? '#EF4444' : sc >= 40 ? '#F59E0B' : '#22C55E';
+
+  document.getElementById('bs-name').textContent   = data.name;
+  document.getElementById('bs-score').textContent  = sc + ' / 100';
+  document.getElementById('bs-score').style.color  = color;
+  document.getElementById('bs-people').textContent = data.people + '명';
+  document.getElementById('bs-lux').textContent    = data.lux + ' lux';
+  document.getElementById('bs-time').textContent   = data.time;
+
+  const fill = document.getElementById('bs-riskFill');
+  fill.style.width      = sc + '%';
+  fill.style.background = color;
+
+  const levelText = sc >= 70 ? '위험' : sc >= 40 ? '주의' : '안전';
+  document.getElementById('bs-riskText').textContent = `${levelText} (${sc}점)`;
+  document.getElementById('bs-riskText').style.color = color;
+
+  document.getElementById('bsOverlay').classList.add('open');
+  document.getElementById('bottomSheet').classList.add('open');
+  document.getElementById('bottomSheet').setAttribute('aria-hidden', 'false');
+}
+
+function openBottomSheetCctv(data) {
+  const sc = parseInt(data.score);
+  const color = sc >= 70 ? '#EF4444' : sc >= 40 ? '#F59E0B' : '#22C55E';
+
+  document.getElementById('bs-name').textContent   = data.cam + ' 카메라';
+  document.getElementById('bs-score').textContent  = sc + ' / 100';
+  document.getElementById('bs-score').style.color  = color;
+  document.getElementById('bs-people').textContent = '분석중';
+  document.getElementById('bs-lux').textContent    = data.fps + ' fps';
+  document.getElementById('bs-time').textContent   = '실시간';
+
+  const fill = document.getElementById('bs-riskFill');
+  fill.style.width      = sc + '%';
+  fill.style.background = color;
+
+  const levelText = sc >= 70 ? '위험' : sc >= 40 ? '주의' : '안전';
+  document.getElementById('bs-riskText').textContent = `${levelText} (${sc}점)`;
+  document.getElementById('bs-riskText').style.color = color;
+
+  document.getElementById('bsOverlay').classList.add('open');
+  document.getElementById('bottomSheet').classList.add('open');
+  document.getElementById('bottomSheet').setAttribute('aria-hidden', 'false');
+}
+
+function closeBottomSheet() {
+  document.getElementById('bsOverlay').classList.remove('open');
+  document.getElementById('bottomSheet').classList.remove('open');
+  document.getElementById('bottomSheet').setAttribute('aria-hidden', 'true');
+}
+
+/* ESC키로 닫기 */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeBottomSheet();
+});
+
+/* ===================================================
+   [수정] 구역 이벤트: 모바일=tap→bottomsheet, PC=hover→tooltip
+   =================================================== */
+const tt = document.getElementById('tooltip');
+const mapSvg = document.getElementById('mapSvg');
+
+document.querySelectorAll('.alley').forEach(el => {
+  // [추가] 모바일: touchend 이벤트로 bottom sheet 열기
+  el.addEventListener('touchend', function(e) {
+    e.preventDefault(); // scroll 오동작 방지
+    openBottomSheet(this.dataset);
+  }, { passive: false });
+
+  // [유지] PC: hover 툴팁 (touch device에서는 작동 안 함)
+  el.addEventListener('mouseenter', function(e) {
+    if (isTouchDevice()) return;
+    const d = this.dataset;
+    const sc = parseInt(d.score);
+    document.getElementById('tt-name').textContent   = d.name;
+    document.getElementById('tt-score').textContent  = sc + '/100';
+    document.getElementById('tt-score').style.color  = sc >= 70 ? '#EF4444' : sc >= 40 ? '#F59E0B' : '#22C55E';
+    document.getElementById('tt-people').textContent = d.people + '명';
+    document.getElementById('tt-lux').textContent    = d.lux + ' lux';
+    document.getElementById('tt-time').textContent   = d.time;
+    tt.style.display = 'block';
+  });
+
+  el.addEventListener('mousemove', function(e) {
+    if (isTouchDevice()) return;
+    const rect = mapSvg.closest('.map-area').getBoundingClientRect();
+    let lx = e.clientX - rect.left + 12;
+    let ly = e.clientY - rect.top  + 12;
+    if (lx + 170 > rect.width) lx = e.clientX - rect.left - 175;
+    tt.style.left = lx + 'px';
+    tt.style.top  = ly + 'px';
+  });
+
+  el.addEventListener('mouseleave', () => { if (!isTouchDevice()) tt.style.display = 'none'; });
+
+  // [추가] 마우스 클릭도 bottom sheet 열기 (touch가 아닌 마우스 클릭에서도 지원)
+  el.addEventListener('click', function(e) {
+    if (!isTouchDevice()) return; // PC는 hover로 충분
+    // touch는 touchend가 처리
+  });
+});
+
+/* CCTV 이벤트 */
+document.querySelectorAll('.cctv-dot').forEach(el => {
+  el.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    openBottomSheetCctv(this.dataset);
+  }, { passive: false });
+
+  el.addEventListener('mouseenter', function(e) {
+    if (isTouchDevice()) return;
+    const d = this.dataset;
+    const sc = parseInt(d.score);
+    document.getElementById('tt-name').textContent   = d.cam + ' 카메라';
+    document.getElementById('tt-score').textContent  = sc + '/100';
+    document.getElementById('tt-score').style.color  = sc >= 70 ? '#EF4444' : sc >= 40 ? '#F59E0B' : '#22C55E';
+    document.getElementById('tt-people').textContent = '분석중';
+    document.getElementById('tt-lux').textContent    = d.fps + ' fps';
+    document.getElementById('tt-time').textContent   = '실시간';
+    tt.style.display = 'block';
+  });
+
+  el.addEventListener('mousemove', function(e) {
+    if (isTouchDevice()) return;
+    const rect = mapSvg.closest('.map-area').getBoundingClientRect();
+    let lx = e.clientX - rect.left + 12;
+    let ly = e.clientY - rect.top  + 12;
+    if (lx + 170 > rect.width) lx = e.clientX - rect.left - 175;
+    tt.style.left = lx + 'px';
+    tt.style.top  = ly + 'px';
+  });
+
+  el.addEventListener('mouseleave', () => { if (!isTouchDevice()) tt.style.display = 'none'; });
+});
+
+/* ===================================================
+   시계
+   =================================================== */
+function tick() {
+  const now = new Date();
+  const ts  = now.toTimeString().slice(0, 8);
+  document.getElementById('clockBadge').textContent = ts;
+  document.getElementById('updateTs').textContent   = ts;
+}
+setInterval(tick, 1000);
+tick();
+
+/* ===================================================
+   미니 차트 (Chart.js)
+   =================================================== */
+const histData = [38, 41, 45, 52, 49, 46, 43, 47, 44, 43];
+const miniCtx  = document.getElementById('miniChart').getContext('2d');
+new Chart(miniCtx, {
+  type: 'line',
+  data: {
+    labels: ['10분전','9','8','7','6','5','4','3','2','1분전'],
+    datasets: [{
+      data: histData,
+      borderColor: '#F59E0B',
+      backgroundColor: 'rgba(245,158,11,.08)',
+      borderWidth: 1.5,
+      pointRadius: 2,
+      pointBackgroundColor: '#F59E0B',
+      tension: 0.4,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { bodyFont: { size: 11 }, titleFont: { size: 10 } },
+    },
+    scales: {
+      x: {
+        ticks: { font: { size: 9 }, color: 'rgba(128,128,128,.7)', maxRotation: 0 },
+        grid:  { display: false },
+      },
+      y: {
+        min: 20, max: 70,
+        ticks: { font: { size: 9 }, color: 'rgba(128,128,128,.7)', stepSize: 10 },
+        grid:  { color: 'rgba(128,128,128,.1)' },
+      },
+    },
+  },
+});
+
+/* ===================================================
+   위험도 점수 업데이트
+   =================================================== */
+let scores = [87, 82, 61, 54, 28, 19, 58, 22];
+function updateScores() {
+  scores = scores.map(s => Math.min(100, Math.max(0, s + Math.round((Math.random() - 0.48) * 4))));
+  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  document.getElementById('avgScore').textContent = avg;
+  const arc    = document.getElementById('scoreArc');
+  const offset = Math.round(201 - (201 * avg / 100));
+  arc.setAttribute('stroke-dashoffset', offset);
+  arc.setAttribute('stroke', avg >= 70 ? '#EF4444' : avg >= 40 ? '#F59E0B' : '#22C55E');
+}
+setInterval(updateScores, 7000);
+
+/* ===================================================
+   순찰대원 이동 애니메이션
+   [수정] 모바일 성능 최적화: 저전력 모드 고려
+   - rAF 루프는 유지하되 document.hidden 시 정지
+   =================================================== */
+const p1El = document.getElementById('patrol1');
+const p2El = document.getElementById('patrol2');
+let p1x = 120, p1y = 200, p2x = 280, p2y = 200;
+let p1tx = 97, p1ty = 150, p2tx = 280, p2ty = 200;
+let rafId = null;
+let isAnimating = true; // [추가] 탭 숨김 시 정지
+
+function movePatrols() {
+  p1tx = 70  + Math.random() * 180;
+  p1ty = 110 + Math.random() * 180;
+  p2tx = 200 + Math.random() * 180;
+  p2ty = 55  + Math.random() * 280;
+}
+
+/* [수정] 모바일 배터리 고려: 애니메이션 스텝 0.04로 유지 (너무 빠르지 않게) */
+function animatePatrols() {
+  if (!isAnimating) { rafId = requestAnimationFrame(animatePatrols); return; }
+
+  p1x += (p1tx - p1x) * 0.04;
+  p1y += (p1ty - p1y) * 0.04;
+  p2x += (p2tx - p2x) * 0.04;
+  p2y += (p2ty - p2y) * 0.04;
+
+  p1El.setAttribute('transform', `translate(${Math.round(p1x - 120)},${Math.round(p1y - 200)})`);
+  p2El.setAttribute('transform', `translate(${Math.round(p2x - 280)},${Math.round(p2y - 200)})`);
+
+  rafId = requestAnimationFrame(animatePatrols);
+}
+
+/* [추가] 탭 숨겨지면 애니메이션 정지 (배터리 절약) */
+document.addEventListener('visibilitychange', () => {
+  isAnimating = !document.hidden;
+});
+
+setInterval(movePatrols, 6000);
+animatePatrols();
+
+/* ===================================================
+   [신규] Bottom Sheet 스와이프로 닫기 (touch 드래그)
+   =================================================== */
+(function() {
+  const sheet = document.getElementById('bottomSheet');
+  let startY  = 0;
+  let isDragging = false;
+
+  sheet.addEventListener('touchstart', e => {
+    startY     = e.touches[0].clientY;
+    isDragging = true;
+  }, { passive: true });
+
+  sheet.addEventListener('touchmove', e => {
+    if (!isDragging) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy > 0) { // 아래로 드래그
+      sheet.style.transform = `translateY(${dy}px)`;
+    }
+  }, { passive: true });
+
+  sheet.addEventListener('touchend', e => {
+    if (!isDragging) return;
+    isDragging = false;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (dy > 80) { // 80px 이상 내리면 닫기
+      closeBottomSheet();
+    }
+    sheet.style.transform = ''; // [추가] 트랜지션으로 원위치
+    sheet.style.transition = 'transform 0.3s cubic-bezier(0.32,0.72,0,1)';
+  });
+})();
+</script>
+</body>
+</html>
